@@ -66,6 +66,10 @@ if ($hassiteconfig) {
         new lang_string('messagingallowemailoverride', 'admin'),
         new lang_string('configmessagingallowemailoverride', 'admin'),
         0));
+    $temp->add(new admin_setting_configcheckbox('messagingoneclickunsubscribe',
+        new lang_string('messagingoneclickunsubscribe', 'admin'),
+        new lang_string('configmessagingoneclickunsubscribe', 'admin'),
+        1));
     $ADMIN->add('messaging', $temp);
     $ADMIN->add('messaging', new admin_page_managemessageoutputs());
 
