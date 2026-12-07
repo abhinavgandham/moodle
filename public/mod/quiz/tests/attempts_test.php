@@ -775,4 +775,63 @@ final class attempts_test extends \advanced_testcase {
         $this->assertGreaterThan(0, $latestoverdueattempt->timefinish);
         $this->assertNotEquals(0, $latestoverdueattempt->timemodified);
     }
+
+    /**
+     * Test that the completion state is set for the student when an overdue attempt is autosubmitted.
+     *
+     * @return void
+     * @covers ::update_overdue_attempts
+     */
+    public function test_overdue_quiz_autosubmit_sets_completion_for_attempt_owner(): void {
+        global $CFG, $DB;
+        require_once($CFG->dirroot . '/mod/quiz/locallib.php');
+
+        $this->resetAfterTest();
+        $this->preventResetByRollback();
+
+        $generator = $this->getDataGenerator();
+        $course = $generator->create_course(['enablecompletion' => 1]);
+        $student = $generator->create_and_enrol($course, 'student');
+
+        $quiz = $generator->create_module('quiz', [
+            'course' => $course->id,
+            'timelimit' => 60,
+            'overduehandling' => 'autosubmit',
+            'completion' => COMPLETION_TRACKING_AUTOMATIC,
+            'completionminattempts' => 1,
+            'sumgrades' => 1,
+        ]);
+
+        $questiongenerator = $generator->get_plugin_generator('core_question');
+        $category = $questiongenerator->create_question_category();
+        $question = $questiongenerator->create_question('truefalse', null, ['category' => $category->id]);
+        quiz_add_quiz_question($question->id, $quiz);
+
+        // Freeze time to ensure the attempt becomes overdue.
+        $clock = $this->mock_clock_with_frozen();
+
+        // The student starts an attempt and leaves without submitting.
+        $this->setUser($student);
+        $quizobj = quiz_settings::create($quiz->id, $student->id);
+        $attempt = quiz_prepare_and_start_new_attempt($quizobj, 1, null);
+
+        // Bump the clock to go over the 60 second time limit.
+        $clock->bump(120);
+
+        // Set the admin user as cron uses the admin user, not the student.
+        $this->setAdminUser();
+        $overduehandler = new update_overdue_attempts();
+        [$count, $quizcount] = $overduehandler->update_all_overdue_attempts($clock->time(), $clock->time());
+
+        // Assert that the attempt was processed and is now finished.
+        $this->assertEquals(1, $count);
+        $this->assertEquals(quiz_attempt::FINISHED, $DB->get_field('quiz_attempts', 'state', ['id' => $attempt->id]));
+
+        // Assert that the student is marked as complete and not the cron admin user.
+        $cm = get_coursemodule_from_instance('quiz', $quiz->id);
+        $completion = new \completion_info($course);
+        $data = $completion->get_data($cm, false, $student->id);
+        $this->assertEquals(COMPLETION_COMPLETE, $data->completionstate);
+    }
+
 }

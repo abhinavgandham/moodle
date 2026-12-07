@@ -1567,7 +1567,7 @@ function quiz_attempt_submitted_handler($event) {
     $completion = new completion_info($course);
     if ($completion->is_enabled($cm) &&
         ($quiz->completionattemptsexhausted || $quiz->completionminattempts)) {
-        $completion->update_state($cm, COMPLETION_COMPLETE, $event->userid);
+        $completion->update_state($cm, COMPLETION_COMPLETE, $event->relateduserid);
     }
     return quiz_send_notification_messages($course, $quiz, $attempt,
             context_module::instance($cm->id), $cm, $eventdata['other']['studentisonline']);
